@@ -73,6 +73,9 @@ def load_local_or_uploaded(source):
     name = source.name if hasattr(source, "name") else str(source)
     lower = name.lower()
 
+    if hasattr(source, "seek"):
+        source.seek(0)
+
     if lower.endswith(".parquet"):
         return pd.read_parquet(source)
     elif lower.endswith(".csv"):
@@ -115,23 +118,33 @@ def build_fallback_hist_from_pred(df_pred: pd.DataFrame) -> pd.DataFrame:
         for i, d in enumerate(dates):
             is_promo = int(d.dayofweek in [5, 6] and rng.random() < 0.35)
             mult = 1.25 if (i >= 76 and sku in ["P0001", "P0011", "P0014"]) else 1.0
-            sold = int(max(0, round(rng.normal(base_daily * mult, base_daily * 0.25))))
             stk = latest_stock if i == len(dates) - 1 else int(rng.integers(50, 500))
             if i >= 60 and sku in ["P0011", "P0009", "P0017"] and rng.random() < 0.12:
                 stk = 0
+            sold = int(max(0, min(stk, round(rng.normal(base_daily * mult, base_daily * 0.25)))))
+            disc = 10 if is_promo else 0
+            cost_p = 20000
+            sell_p = 30000
+            rev = sold * sell_p
+            rev_net = int(round(rev * (1 - disc / 100.0)))
+            tot_cost = sold * cost_p
             rows.append({
                 "transaction_date": d,
                 "sku": sku,
                 "name": name,
                 "brand": brand,
                 "category": category,
-                "cost_price": 20000,
-                "selling_price": 30000,
+                "cost_price": cost_p,
+                "selling_price": sell_p,
                 "stock": stk,
                 "units_sold": sold,
-                "discount_pct": 10 if is_promo else 0,
+                "discount_pct": disc,
                 "is_promo_or_holiday": is_promo,
                 "is_stockout": int(stk == 0),
+                "total_revenue": rev,
+                "total_revenue_net": rev_net,
+                "total_cost": tot_cost,
+                "gross_profit": rev - tot_cost,
             })
     return pd.DataFrame(rows)
 
@@ -178,6 +191,18 @@ def validate_and_clean_hist(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     for opt_num in ["discount_pct", "cost_price", "selling_price", "total_revenue", "total_revenue_net", "total_cost", "gross_profit"]:
         if opt_num in df.columns:
             df[opt_num] = pd.to_numeric(df[opt_num], errors="coerce").fillna(0).clip(lower=0)
+
+    if "total_revenue" not in df.columns:
+        df["total_revenue"] = df["units_sold"] * df["selling_price"] if "selling_price" in df.columns else 0
+    if "total_revenue_net" not in df.columns:
+        if "discount_pct" in df.columns:
+            df["total_revenue_net"] = (df["total_revenue"] * (100 - df["discount_pct"]) / 100.0).round()
+        else:
+            df["total_revenue_net"] = df["total_revenue"]
+    if "total_cost" not in df.columns:
+        df["total_cost"] = df["units_sold"] * df["cost_price"] if "cost_price" in df.columns else 0
+    if "gross_profit" not in df.columns:
+        df["gross_profit"] = (df["total_revenue"] - df["total_cost"]).clip(lower=0)
 
     return df.sort_values(["sku", "transaction_date"]).reset_index(drop=True), warnings
 
