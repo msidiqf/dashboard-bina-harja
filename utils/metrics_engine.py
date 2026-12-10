@@ -256,21 +256,16 @@ def compute_category_trends_dynamic(
 
 
 def compute_stockout_risk_30d(
-    df_hist: pd.DataFrame,
+    df_hist_filtered: pd.DataFrame,
     df_insights_filtered: pd.DataFrame,
-    ref_date: pd.Timestamp,
+    ref_date: pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """Hitung kejadian habis total akhir hari (sisa=0) & hampir habis (sisa 1-10) 30 hari terakhir (Q6)."""
-    start_30d = ref_date - pd.Timedelta(days=29)
-    active_skus = df_insights_filtered["sku"].tolist()
-    df_30d = df_hist[
-        (df_hist["sku"].isin(active_skus))
-        & (df_hist["transaction_date"] >= start_30d)
-        & (df_hist["transaction_date"] <= ref_date)
-    ].copy()
-
-    cols_keep = [c for c in ["sku", "name", "stock", "sold_30d", "stockout_days_30d", "suggested_min_stock_threshold"] if c in df_insights_filtered.columns]
-    if df_30d.empty:
+    """Hitung kejadian habis total akhir hari (sisa=0) & hampir habis (sisa 1-10) sesuai periode filter aktif (Q6)."""
+    cols_keep = [
+        c for c in ["sku", "name", "stock", "sold_30d", "stockout_days_30d", "suggested_min_stock_threshold"]
+        if c in df_insights_filtered.columns
+    ]
+    if df_hist_filtered.empty:
         out = df_insights_filtered[cols_keep].copy()
         if "name" not in out.columns:
             out["name"] = out["sku"]
@@ -279,19 +274,20 @@ def compute_stockout_risk_30d(
         out["total_risiko"] = 0
         return out
 
-    df_30d["sisa_akhir"] = df_30d["stock"] - df_30d["units_sold"]
-    df_30d["flag_habis"] = (
-        (df_30d["is_stockout"] == 1)
-        | (df_30d["stock"] <= 0)
-        | (df_30d["sisa_akhir"] <= 0)
+    df_p = df_hist_filtered.copy()
+    df_p["sisa_akhir"] = df_p["stock"] - df_p["units_sold"]
+    df_p["flag_habis"] = (
+        (df_p["is_stockout"] == 1)
+        | (df_p["stock"] <= 0)
+        | (df_p["sisa_akhir"] <= 0)
     ).astype(int)
-    df_30d["flag_kritis"] = (
-        (df_30d["flag_habis"] == 0)
-        & (df_30d["sisa_akhir"] >= 1)
-        & (df_30d["sisa_akhir"] <= 10)
+    df_p["flag_kritis"] = (
+        (df_p["flag_habis"] == 0)
+        & (df_p["sisa_akhir"] >= 1)
+        & (df_p["sisa_akhir"] <= 10)
     ).astype(int)
 
-    agg = df_30d.groupby("sku", as_index=False).agg(
+    agg = df_p.groupby("sku", as_index=False).agg(
         hari_habis=("flag_habis", "sum"),
         hari_kritis=("flag_kritis", "sum"),
     )
@@ -303,10 +299,8 @@ def compute_stockout_risk_30d(
     out["hari_kritis"] = out["hari_kritis"].fillna(0).astype(int)
     out["total_risiko"] = out["hari_habis"] + out["hari_kritis"]
 
-    return out.sort_values(
-        ["hari_habis", "total_risiko", "sold_30d"],
-        ascending=[False, False, False],
-    ).reset_index(drop=True)
+    sort_cols = ["hari_habis", "total_risiko"] + (["sold_30d"] if "sold_30d" in out.columns else [])
+    return out.sort_values(sort_cols, ascending=[False] * len(sort_cols)).reset_index(drop=True)
 
 
 def build_ds_contract_json(

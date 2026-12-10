@@ -756,7 +756,7 @@ with tab3:
 # TAB 4: ⚠️ Risiko Stok Habis (Q6)
 # ==============================================================================
 with tab4:
-    st.subheader("Produk Paling Sering Habis / Hampir Habis (30 Hari Terakhir)")
+    st.subheader(f"Produk Paling Sering Habis / Hampir Habis ({label_periode})")
     st.caption(
         "Gunakan daftar ini untuk menaikkan batas stok aman (safety stock) pada produk teratas "
         "agar tidak kehilangan penjualan."
@@ -765,14 +765,18 @@ with tab4:
     if f_insights.empty:
         st.info("Tidak ada produk yang sesuai dengan kombinasi filter saat ini.")
     else:
-        df_risk = compute_stockout_risk_30d(df_hist, f_insights, window_ref_date)
+        df_risk = compute_stockout_risk_30d(f_hist, f_insights)
         df_risk_nonzero = df_risk[df_risk["total_risiko"] > 0]
 
         if not df_risk_nonzero.empty:
-            fig_so = build_stockout_risk_chart(df_risk_nonzero, max_items=10)
+            fig_so = build_stockout_risk_chart(
+                df_risk_nonzero,
+                max_items=10,
+                label_periode=label_periode,
+            )
             st.plotly_chart(fig_so, use_container_width=True, config=PLOTLY_CONFIG)
 
-            st.markdown("**Rincian Risiko Kekosongan Stok & Saran Batas Stok Aman (30 Hari Terakhir)**")
+            st.markdown(f"**Rincian Risiko Kekosongan Stok & Saran Batas Stok Aman ({label_periode})**")
             cols_t4 = [
                 "sku",
                 "name",
@@ -798,8 +802,8 @@ with tab4:
             )
         else:
             st.success(
-                "Tidak ditemukan kejadian stok habis atau sisa stok kritis (≤ 10 unit) "
-                "pada jendela 30 hari terakhir untuk produk yang terfilter."
+                f"Tidak ditemukan kejadian stok habis atau sisa stok kritis (≤ 10 unit) "
+                f"pada periode {label_periode} untuk produk yang terfilter."
             )
 
         with st.expander("🔍 Lihat Evaluasi Akurasi Prediksi (Teknis)", expanded=False):

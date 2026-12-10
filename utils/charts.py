@@ -524,7 +524,11 @@ def build_category_surge_chart(
     return fig
 
 
-def build_stockout_risk_chart(df_risk: pd.DataFrame, max_items: int = 10) -> go.Figure:
+def build_stockout_risk_chart(
+    df_risk: pd.DataFrame,
+    max_items: int = 10,
+    label_periode: str = "30 Hari Terakhir",
+) -> go.Figure:
     """Tab 4: Grafik batang horizontal bertumpuk kejadian habis total & hampir habis (30 hari terakhir)."""
     df = df_risk[df_risk["total_risiko"] > 0].head(max_items).copy().reset_index(drop=True)
     y_order = df["name"].tolist()[::-1]
@@ -600,6 +604,7 @@ def build_stockout_risk_chart(df_risk: pd.DataFrame, max_items: int = 10) -> go.
         bargap=0.36,
         legend=dict(
             orientation="h",
+            traceorder="normal",
             x=0,
             y=1.11,
             xanchor="left",
@@ -608,9 +613,10 @@ def build_stockout_risk_chart(df_risk: pd.DataFrame, max_items: int = 10) -> go.
             font=dict(size=12, color="#1E293B"),
         ),
         xaxis=dict(
-            title=dict(text="Jumlah Hari Kejadian dalam 30 Hari Terakhir", font=dict(size=12, color="#475569")),
+            title=dict(text=f"Jumlah Hari Kejadian ({label_periode})", font=dict(size=12, color="#475569")),
             range=[0, max(max_tot * 2.25, max_tot + 4.5)],
-            dtick=1,
+            dtick=1 if max_tot <= 10 else None,
+            tickformat=",.0f",
             showgrid=True,
             gridcolor="#E2E8F0",
             griddash="dot",
