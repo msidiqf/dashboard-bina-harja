@@ -213,11 +213,16 @@ def compute_category_trends_dynamic(
     start_recent = pd.to_datetime(end_date) - pd.Timedelta(days=recent_days - 1)
 
     if df_hist_filtered.empty:
-        empty = pd.DataFrame(columns=[
-            "category", "total_units_periode", "avg_daily_periode",
-            "total_units_recent", "avg_daily_recent", "pct_change",
-            "is_above_average_surge", "surge_note",
-        ])
+        empty = pd.DataFrame({
+            "category": pd.Series(dtype="object"),
+            "total_units_periode": pd.Series(dtype="int64"),
+            "avg_daily_periode": pd.Series(dtype="float64"),
+            "total_units_recent": pd.Series(dtype="int64"),
+            "avg_daily_recent": pd.Series(dtype="float64"),
+            "pct_change": pd.Series(dtype="float64"),
+            "is_above_average_surge": pd.Series(dtype="bool"),
+            "surge_note": pd.Series(dtype="object"),
+        })
         return empty, recent_days
 
     df_p = df_hist_filtered.copy()

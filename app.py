@@ -677,7 +677,11 @@ with tab3:
     cat_trends_df, recent_days = compute_category_trends_dynamic(
         f_hist, start_date, end_date, label_ringkas
     )
-    kategori_naik = cat_trends_df[cat_trends_df["is_above_average_surge"]]["category"].tolist()
+    kategori_naik = (
+    cat_trends_df.loc[cat_trends_df["is_above_average_surge"].astype(bool), "category"].tolist()
+    if not cat_trends_df.empty
+    else []
+)
 
     st.subheader(f"Tren Penjualan & Kategori yang Melonjak ({label_periode})")
     if kategori_naik:
