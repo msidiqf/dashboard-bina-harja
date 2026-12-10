@@ -663,17 +663,21 @@ def build_diagnostic_chart(diag_df: pd.DataFrame, horizon: int = 14) -> go.Figur
         ),
     ))
 
-    _apply_clean_layout(fig, height=340, margin=dict(l=16, r=20, t=54, b=48))
+    _apply_clean_layout(fig, height=370, margin=dict(l=16, r=20, t=88, b=48))
     fig.update_layout(
         title=dict(
             text=f"Perbandingan Penjualan Aktual vs Prediksi {horizon} Hari (Agregat SKU Terfilter)",
             font=dict(size=13.5, color="#0F172A"),
             x=0,
+            xanchor="left",
+            y=0.96,
+            yanchor="top",
+            yref="container",
         ),
         legend=dict(
             orientation="h",
             x=0,
-            y=1.08,
+            y=1.04,
             xanchor="left",
             yanchor="bottom",
             title_text="",
